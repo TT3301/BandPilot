@@ -36,14 +36,16 @@ jobs:
           work=$(mktemp -d)
           failed=0
 
-          # Releases newer than the newest one already mirrored; on an empty fork
-          # that is every upstream release. The boundary release is kept so its
-          # missing assets still get repaired. Oldest first.
+          # Every upstream release not yet mirrored, oldest first, plus the
+          # newest mirrored one so its missing assets still get repaired.
+          # (Not just releases newer than the newest mirrored: a half-failed
+          # run can leave a gap below the newest, e.g. v1.2.4 present, v1.2.3 missing.)
           have=$(gh api --paginate "repos/$REPO/releases" -q '.[].tag_name')
           todo=()
           for tag in $(gh api "repos/$upstream/releases?per_page=100" -q '.[] | select(.draft | not) | .tag_name'); do
-            todo=("$tag" "${todo[@]}")
-            if grep -qxF "$tag" <<<"$have"; then break; fi
+            if ! grep -qxF "$tag" <<<"$have" || [ "$tag" = "$latest" ]; then
+              todo=("$tag" "${todo[@]}")
+            fi
           done
 
           for tag in "${todo[@]}"; do
